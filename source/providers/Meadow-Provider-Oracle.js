@@ -76,13 +76,38 @@ var MeadowProvider = function ()
 		 * to be explicit for CLOB (large Text/JSON, which would otherwise error
 		 * or truncate) and for the RETURNING out-bind.
 		 */
+		/**
+		 * The bind names a statement references (`:Name`), upper-cased.
+		 * oracledb validates every bind it is handed, used or not, and rejects
+		 * an object value that is not a bind definition; parameters the SQL
+		 * never names (a per-request session override, dialect flags) must
+		 * not reach it.
+		 */
+		var getReferencedBindNames = function (pSQL)
+		{
+			var tmpNames = {};
+			var tmpPattern = /:([A-Za-z_][A-Za-z0-9_$#]*)/g;
+			var tmpMatch = tmpPattern.exec(String(pSQL || ''));
+			while (tmpMatch !== null)
+			{
+				tmpNames[tmpMatch[1].toUpperCase()] = true;
+				tmpMatch = tmpPattern.exec(String(pSQL || ''));
+			}
+			return tmpNames;
+		};
+
 		var buildBinds = function (pQuery, pOracleDB, pIncludeReturning)
 		{
 			var tmpBinds = {};
 			var tmpParameters = pQuery.query.parameters || {};
 			var tmpParameterTypes = pQuery.query.parameterTypes || {};
+			var tmpReferenced = getReferencedBindNames(pQuery.query.body);
 			for (var tmpName in tmpParameters)
 			{
+				if (!tmpReferenced[tmpName.toUpperCase()])
+				{
+					continue;
+				}
 				if (tmpParameterTypes[tmpName] === 'CLOB')
 				{
 					tmpBinds[tmpName] = { val: tmpParameters[tmpName], type: pOracleDB.CLOB };

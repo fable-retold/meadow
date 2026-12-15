@@ -397,6 +397,46 @@ suite
 							);
 						test
 							(
+								'Read records when the query carries a parameter the SQL does not reference',
+								function (fDone)
+								{
+									var testMeadow = newMeadow();
+									var tmpQuery = testMeadow.query.addSort({Column: 'IDAnimal'});
+									tmpQuery.query.parameters.MeadowEndpointsSessionOverride = { SessionID: 'S-1', CustomerID: 0, UserID: 0, UserRoleIndex: 0 };
+
+									testMeadow.doReads(tmpQuery,
+										function (pError, pQuery, pRecords)
+										{
+											Expect(pError).to.not.exist;
+											Expect(pRecords[0].IDAnimal)
+												.to.equal(1);
+											fDone();
+										}
+									)
+								}
+							);
+						test
+							(
+								'Count records when the query carries a parameter the SQL does not reference',
+								function (fDone)
+								{
+									var testMeadow = newMeadow();
+									var tmpQuery = testMeadow.query.addFilter('Type', 'Girl');
+									tmpQuery.query.parameters.MeadowEndpointsSessionOverride = { SessionID: 'S-1', CustomerID: 0, UserID: 0, UserRoleIndex: 0 };
+
+									testMeadow.doCount(tmpQuery,
+										function (pError, pQuery, pCount)
+										{
+											Expect(pError).to.not.exist;
+											Expect(pCount)
+												.to.be.at.least(1);
+											fDone();
+										}
+									)
+								}
+							);
+						test
+							(
 								'Update a record in the database',
 								function (fDone)
 								{

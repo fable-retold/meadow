@@ -7493,7 +7493,13 @@ if(typeof pFable!=='object'){return{new:createNew};}var _Fable=pFable;var _Globa
 		 * object.  oracledb infers scalar types from JS values, so we only need
 		 * to be explicit for CLOB (large Text/JSON, which would otherwise error
 		 * or truncate) and for the RETURNING out-bind.
-		 */var buildBinds=function(pQuery,pOracleDB,pIncludeReturning){var tmpBinds={};var tmpParameters=pQuery.query.parameters||{};var tmpParameterTypes=pQuery.query.parameterTypes||{};for(var tmpName in tmpParameters){if(tmpParameterTypes[tmpName]==='CLOB'){tmpBinds[tmpName]={val:tmpParameters[tmpName],type:pOracleDB.CLOB};}else{tmpBinds[tmpName]=tmpParameters[tmpName];}}if(pIncludeReturning){tmpBinds.RETURNING_ID={dir:pOracleDB.BIND_OUT,type:pOracleDB.NUMBER};}return tmpBinds;};/**
+		 *//**
+		 * The bind names a statement references (`:Name`), upper-cased.
+		 * oracledb validates every bind it is handed, used or not, and rejects
+		 * an object value that is not a bind definition; parameters the SQL
+		 * never names (a per-request session override, dialect flags) must
+		 * not reach it.
+		 */var getReferencedBindNames=function(pSQL){var tmpNames={};var tmpPattern=/:([A-Za-z_][A-Za-z0-9_$#]*)/g;var tmpMatch=tmpPattern.exec(String(pSQL||''));while(tmpMatch!==null){tmpNames[tmpMatch[1].toUpperCase()]=true;tmpMatch=tmpPattern.exec(String(pSQL||''));}return tmpNames;};var buildBinds=function(pQuery,pOracleDB,pIncludeReturning){var tmpBinds={};var tmpParameters=pQuery.query.parameters||{};var tmpParameterTypes=pQuery.query.parameterTypes||{};var tmpReferenced=getReferencedBindNames(pQuery.query.body);for(var tmpName in tmpParameters){if(!tmpReferenced[tmpName.toUpperCase()]){continue;}if(tmpParameterTypes[tmpName]==='CLOB'){tmpBinds[tmpName]={val:tmpParameters[tmpName],type:pOracleDB.CLOB};}else{tmpBinds[tmpName]=tmpParameters[tmpName];}}if(pIncludeReturning){tmpBinds.RETURNING_ID={dir:pOracleDB.BIND_OUT,type:pOracleDB.NUMBER};}return tmpBinds;};/**
 		 * Acquire a pooled connection, run a statement with autoCommit, and
 		 * always release the connection.
 		 */var executeStatement=function(pSQL,pBinds,fCallback){var tmpProvider=getProvider();if(!tmpProvider){return fCallback(new Error('Meadow Oracle provider is not connected.'));}var libOracleDB=tmpProvider.oracledb;tmpProvider.getConnection(function(pConnectionError,pConnection){if(pConnectionError){return fCallback(pConnectionError);}pConnection.execute(pSQL,pBinds,{autoCommit:true,outFormat:libOracleDB.OUT_FORMAT_OBJECT}).then(function(pResult){pConnection.close().then(function(){return fCallback(null,pResult);}).catch(function(){return fCallback(null,pResult);});}).catch(function(pError){pConnection.close().then(function(){return fCallback(pError);}).catch(function(){return fCallback(pError);});});});};// The Meadow marshaller passes in the Schema as the third parameter for
