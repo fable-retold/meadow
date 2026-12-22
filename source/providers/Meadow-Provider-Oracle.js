@@ -96,6 +96,48 @@ var MeadowProvider = function ()
 			return tmpNames;
 		};
 
+		/**
+		 * A filter value arrives as a string. Oracle converts a string compared
+		 * with a DATE or TIMESTAMP column through the session's NLS_DATE_FORMAT
+		 * (DD-MON-RR by default), so an ISO-8601 value fails with ORA-01861. An
+		 * ISO value for a DATE-typed parameter is bound as a timestamp instead.
+		 * Without a zone it is read as local wall-clock time, which is how
+		 * oracledb returns DATE and TIMESTAMP columns; anything else is bound
+		 * unchanged.
+		 *
+		 * @param {any} pValue - the parameter value
+		 * @param {object} pOracleDB - the oracledb module
+		 * @return {any} a bind definition, or pValue unchanged
+		 */
+		var buildDateBind = function (pValue, pOracleDB)
+		{
+			if (typeof (pValue) !== 'string')
+			{
+				return pValue;
+			}
+			var tmpMatch = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(pValue.trim());
+			if (!tmpMatch)
+			{
+				return pValue;
+			}
+			var tmpDate;
+			if (tmpMatch[8])
+			{
+				tmpDate = new Date(pValue.trim().replace(' ', 'T'));
+			}
+			else
+			{
+				var tmpMilliseconds = tmpMatch[7] ? parseInt((tmpMatch[7] + '00').substring(0, 3), 10) : 0;
+				tmpDate = new Date(parseInt(tmpMatch[1], 10), parseInt(tmpMatch[2], 10) - 1, parseInt(tmpMatch[3], 10),
+					parseInt(tmpMatch[4] || '0', 10), parseInt(tmpMatch[5] || '0', 10), parseInt(tmpMatch[6] || '0', 10), tmpMilliseconds);
+			}
+			if (isNaN(tmpDate.getTime()))
+			{
+				return pValue;
+			}
+			return { val: tmpDate, type: pOracleDB.DB_TYPE_TIMESTAMP };
+		};
+
 		var buildBinds = function (pQuery, pOracleDB, pIncludeReturning)
 		{
 			var tmpBinds = {};
@@ -111,6 +153,10 @@ var MeadowProvider = function ()
 				if (tmpParameterTypes[tmpName] === 'CLOB')
 				{
 					tmpBinds[tmpName] = { val: tmpParameters[tmpName], type: pOracleDB.CLOB };
+				}
+				else if (tmpParameterTypes[tmpName] === 'DATE')
+				{
+					tmpBinds[tmpName] = buildDateBind(tmpParameters[tmpName], pOracleDB);
 				}
 				else
 				{
