@@ -128,8 +128,10 @@ var MeadowProvider = function ()
 			else
 			{
 				var tmpMilliseconds = tmpMatch[7] ? parseInt((tmpMatch[7] + '00').substring(0, 3), 10) : 0;
-				tmpDate = new Date(parseInt(tmpMatch[1], 10), parseInt(tmpMatch[2], 10) - 1, parseInt(tmpMatch[3], 10),
+				// new Date(year, ...) reads a year from 0 through 99 as 19xx; setFullYear does not.
+				tmpDate = new Date(2000, parseInt(tmpMatch[2], 10) - 1, parseInt(tmpMatch[3], 10),
 					parseInt(tmpMatch[4] || '0', 10), parseInt(tmpMatch[5] || '0', 10), parseInt(tmpMatch[6] || '0', 10), tmpMilliseconds);
+				tmpDate.setFullYear(parseInt(tmpMatch[1], 10), parseInt(tmpMatch[2], 10) - 1, parseInt(tmpMatch[3], 10));
 			}
 			if (isNaN(tmpDate.getTime()))
 			{
