@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/mssql-test-db.sh start   - Start MSSQL container and wait for readiness
-#   ./scripts/mssql-test-db.sh stop    - Stop and remove the container
+#   ./scripts/mssql-test-db.sh stop    - Stop and remove the container and its data
 #   ./scripts/mssql-test-db.sh status  - Check if the container is running
 #
 # The container settings match the test configuration in
@@ -45,7 +45,7 @@ start_mssql() {
 			return 0
 		else
 			echo "Removing stopped container..."
-			docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+			docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		fi
 	fi
 
@@ -103,7 +103,7 @@ stop_mssql() {
 	if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
 		echo "Stopping and removing MSSQL test container..."
 		docker stop "${CONTAINER_NAME}" > /dev/null 2>&1
-		docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+		docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		echo "MSSQL test container removed."
 	else
 		echo "No MSSQL test container found."

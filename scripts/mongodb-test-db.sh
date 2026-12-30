@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/mongodb-test-db.sh start   - Start MongoDB container and wait for readiness
-#   ./scripts/mongodb-test-db.sh stop    - Stop and remove the container
+#   ./scripts/mongodb-test-db.sh stop    - Stop and remove the container and its data
 #   ./scripts/mongodb-test-db.sh status  - Check if the container is running
 #
 # The container settings match the test configuration in
@@ -22,7 +22,7 @@ start_mongodb() {
 			return 0
 		else
 			echo "Removing stopped container..."
-			docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+			docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		fi
 	fi
 
@@ -63,7 +63,7 @@ stop_mongodb() {
 	if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
 		echo "Stopping and removing MongoDB test container..."
 		docker stop "${CONTAINER_NAME}" > /dev/null 2>&1
-		docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+		docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		echo "MongoDB test container removed."
 	else
 		echo "No MongoDB test container found."

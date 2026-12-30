@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/oracle-test-db.sh start   - Start Oracle container, load schema and seed data
-#   ./scripts/oracle-test-db.sh stop    - Stop and remove the container
+#   ./scripts/oracle-test-db.sh stop    - Stop and remove the container and its data
 #   ./scripts/oracle-test-db.sh status  - Check if the container is running
 #
 # Uses gvenzl/oracle-free (Oracle Database 23ai Free — no license required,
@@ -33,7 +33,7 @@ start_oracle() {
 			return 0
 		else
 			echo "Removing stopped container..."
-			docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+			docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		fi
 	fi
 
@@ -93,7 +93,7 @@ stop_oracle() {
 	if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
 		echo "Stopping and removing Oracle test container..."
 		docker stop "${CONTAINER_NAME}" > /dev/null 2>&1
-		docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+		docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		echo "Oracle test container removed."
 	else
 		echo "No Oracle test container found."

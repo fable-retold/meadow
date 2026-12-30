@@ -1,7 +1,7 @@
 #!/bin/bash
 # Meadow Test Database Cleanup Script
 #
-# Stops and removes all meadow test database containers.
+# Stops and removes all meadow test database containers and their data.
 #
 # Usage:
 #   ./scripts/meadow-test-cleanup.sh

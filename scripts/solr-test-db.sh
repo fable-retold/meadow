@@ -3,7 +3,7 @@
 #
 # Usage:
 #   ./scripts/solr-test-db.sh start   - Start Solr container, create core, and wait for readiness
-#   ./scripts/solr-test-db.sh stop    - Stop and remove the container
+#   ./scripts/solr-test-db.sh stop    - Stop and remove the container and its data
 #   ./scripts/solr-test-db.sh status  - Check if the container is running
 #
 # The container settings match the test configuration in
@@ -23,7 +23,7 @@ start_solr() {
 			return 0
 		else
 			echo "Removing stopped container..."
-			docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+			docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		fi
 	fi
 
@@ -100,7 +100,7 @@ stop_solr() {
 	if docker ps -a --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
 		echo "Stopping and removing Solr test container..."
 		docker stop "${CONTAINER_NAME}" > /dev/null 2>&1
-		docker rm "${CONTAINER_NAME}" > /dev/null 2>&1
+		docker rm -v "${CONTAINER_NAME}" > /dev/null 2>&1
 		echo "Solr test container removed."
 	else
 		echo "No Solr test container found."
