@@ -286,7 +286,8 @@ meadow.doCreate(
 All operations follow the same error handling pattern:
 
 - Storage errors are stored in `pQuery.parameters.result.error`
-- Key generation or serialization failures are logged as warnings
+- A value that cannot be compared in a filter or a sort, such as the object `{ "toString": 1 }` from a JSON request or a stored record, is an error of that query too
+- So is a record whose key or JSON cannot be built, for example because it is nested too deep: the callback gets the error once, and nothing is written
 - File system errors (e.g., missing RocksDBFolder) bubble through the callback
 
 ## Related Documentation

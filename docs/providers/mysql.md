@@ -67,7 +67,7 @@ The MySQL provider uses a connection pool managed by `meadow-connection-mysql`. 
 
 1. Acquires a connection from the pool via `pool.getConnection()`
 2. Executes the generated SQL query
-3. Releases the connection back to the pool
+3. Releases the connection back to the pool, also when the query fails
 
 This ensures efficient reuse of database connections across concurrent requests.
 
@@ -237,6 +237,7 @@ const libFable = require('fable').new(
 All operations follow the same error handling pattern:
 
 - Database errors are stored in `pQuery.parameters.result.error`
+- A value that the driver cannot write into the query, such as the object `{ "toString": 1 }` from a JSON request, is an error of that query too: nothing is sent to the database, the callback gets the error once, and the connection goes back to the pool
 - If the identity/rowcount extraction fails after a successful query, a warning is logged with the original query body
 - Connection errors bubble up through the callback as `pError`
 

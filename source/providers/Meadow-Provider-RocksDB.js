@@ -196,7 +196,7 @@ var MeadowProvider = function ()
 
 			for (var tmpColumn in tmpRecord)
 			{
-				if (!tmpRecord.hasOwnProperty(tmpColumn))
+				if (!Object.prototype.hasOwnProperty.call(tmpRecord, tmpColumn))
 				{
 					continue;
 				}
@@ -300,7 +300,7 @@ var MeadowProvider = function ()
 
 			for (var tmpColumn in tmpRecord)
 			{
-				if (!tmpRecord.hasOwnProperty(tmpColumn))
+				if (!Object.prototype.hasOwnProperty.call(tmpRecord, tmpColumn))
 				{
 					continue;
 				}
@@ -748,24 +748,83 @@ var MeadowProvider = function ()
 					return fCallback(pScanError, []);
 				}
 
-				// Apply filter
+				// A value that cannot be compared (an object where a scalar
+				// belongs, for example) is an error of this query, not a reason
+				// to end the process.  It can come with the request, or from a
+				// record that was stored with it.
 				var tmpFiltered = [];
-				for (var i = 0; i < pRecords.length; i++)
+				try
 				{
-					if (evaluateFilterArray(pFilterArray, pRecords[i]))
+					// Apply filter
+					for (var i = 0; i < pRecords.length; i++)
 					{
-						tmpFiltered.push(pRecords[i]);
+						if (evaluateFilterArray(pFilterArray, pRecords[i]))
+						{
+							tmpFiltered.push(pRecords[i]);
+						}
 					}
+
+					// Apply sort
+					tmpFiltered = applySort(tmpFiltered, pSortArray);
+
+					// Apply pagination
+					tmpFiltered = applyPagination(tmpFiltered, pBegin, pCap);
 				}
-
-				// Apply sort
-				tmpFiltered = applySort(tmpFiltered, pSortArray);
-
-				// Apply pagination
-				tmpFiltered = applyPagination(tmpFiltered, pBegin, pCap);
+				catch (pCompareError)
+				{
+					return fCallback(pCompareError, []);
+				}
 
 				return fCallback(null, tmpFiltered);
 			});
+		};
+
+
+		// ============================================================
+		// Write Records Helper (change + serialise + batch)
+		// ============================================================
+
+		/**
+		 * Write the same changes into all of the records that were read.
+		 *
+		 * A record that cannot be serialised (one that is nested too deep, for
+		 * example) is an error of the query, and then nothing is written.
+		 */
+		var writeChangedRecords = function (pDB, pRecords, pChanges, fCallback)
+		{
+			var tmpBatchOps = [];
+			try
+			{
+				for (var i = 0; i < pRecords.length; i++)
+				{
+					var tmpRecord = pRecords[i];
+					var tmpRecordKey = tmpRecord._rocksdb_key;
+
+					// Apply the changes
+					for (var tmpCol in pChanges)
+					{
+						if (Object.prototype.hasOwnProperty.call(pChanges, tmpCol))
+						{
+							tmpRecord[tmpCol] = pChanges[tmpCol];
+						}
+					}
+
+					// Remove internal key before storing
+					delete tmpRecord._rocksdb_key;
+
+					tmpBatchOps.push({
+						type: 'put',
+						key: tmpRecordKey,
+						value: JSON.stringify(tmpRecord)
+					});
+				}
+			}
+			catch (pBuildError)
+			{
+				return fCallback(pBuildError);
+			}
+
+			pDB.batch(tmpBatchOps, fCallback);
 		};
 
 
@@ -834,8 +893,23 @@ var MeadowProvider = function ()
 					tmpDocument[tmpAutoIncrementColumn] = pAutoIncrementValue;
 				}
 
-				var tmpRecordKey = buildRecordKey(_Scope, tmpDocument);
-				var tmpRecordValue = JSON.stringify(tmpDocument);
+				var tmpRecordKey;
+				var tmpRecordValue;
+				try
+				{
+					// A record that cannot be built (an id that will not coerce
+					// to a string, or a document too deep to serialise) is an
+					// error of this query, not a crash.
+					tmpRecordKey = buildRecordKey(_Scope, tmpDocument);
+					tmpRecordValue = JSON.stringify(tmpDocument);
+				}
+				catch (pBuildError)
+				{
+					tmpResult.error = pBuildError;
+					tmpResult.value = false;
+					tmpResult.executed = true;
+					return fCallback();
+				}
 
 				tmpDB.put(tmpRecordKey, tmpRecordValue, function (pPutError)
 				{
@@ -968,37 +1042,11 @@ var MeadowProvider = function ()
 					return fCallback();
 				}
 
-				// Build batch of updates
-				var tmpBatchOps = [];
-				for (var i = 0; i < pRecords.length; i++)
+				writeChangedRecords(tmpDB, pRecords, tmpUpdateFields, function (pWriteError)
 				{
-					var tmpRecord = pRecords[i];
-					var tmpRecordKey = tmpRecord._rocksdb_key;
-
-					// Apply update fields
-					for (var tmpCol in tmpUpdateFields)
+					if (pWriteError)
 					{
-						if (tmpUpdateFields.hasOwnProperty(tmpCol))
-						{
-							tmpRecord[tmpCol] = tmpUpdateFields[tmpCol];
-						}
-					}
-
-					// Remove internal key before storing
-					delete tmpRecord._rocksdb_key;
-
-					tmpBatchOps.push({
-						type: 'put',
-						key: tmpRecordKey,
-						value: JSON.stringify(tmpRecord)
-					});
-				}
-
-				tmpDB.batch(tmpBatchOps, function (pBatchError)
-				{
-					if (pBatchError)
-					{
-						tmpResult.error = pBatchError;
+						tmpResult.error = pWriteError;
 						tmpResult.value = false;
 						tmpResult.executed = true;
 						return fCallback();
@@ -1055,31 +1103,11 @@ var MeadowProvider = function ()
 						return fCallback();
 					}
 
-					var tmpBatchOps = [];
-					for (var i = 0; i < pRecords.length; i++)
+					writeChangedRecords(tmpDB, pRecords, tmpDeleteSetters, function (pWriteError)
 					{
-						var tmpRecord = pRecords[i];
-						var tmpRecordKey = tmpRecord._rocksdb_key;
-						for (var tmpCol in tmpDeleteSetters)
+						if (pWriteError)
 						{
-							if (tmpDeleteSetters.hasOwnProperty(tmpCol))
-							{
-								tmpRecord[tmpCol] = tmpDeleteSetters[tmpCol];
-							}
-						}
-						delete tmpRecord._rocksdb_key;
-						tmpBatchOps.push({
-							type: 'put',
-							key: tmpRecordKey,
-							value: JSON.stringify(tmpRecord)
-						});
-					}
-
-					tmpDB.batch(tmpBatchOps, function (pBatchError)
-					{
-						if (pBatchError)
-						{
-							tmpResult.error = pBatchError;
+							tmpResult.error = pWriteError;
 							tmpResult.value = false;
 							tmpResult.executed = true;
 							return fCallback();
@@ -1190,31 +1218,11 @@ var MeadowProvider = function ()
 					return fCallback();
 				}
 
-				var tmpBatchOps = [];
-				for (var i = 0; i < pRecords.length; i++)
+				writeChangedRecords(tmpDB, pRecords, tmpUndeleteSetters, function (pWriteError)
 				{
-					var tmpRecord = pRecords[i];
-					var tmpRecordKey = tmpRecord._rocksdb_key;
-					for (var tmpCol in tmpUndeleteSetters)
+					if (pWriteError)
 					{
-						if (tmpUndeleteSetters.hasOwnProperty(tmpCol))
-						{
-							tmpRecord[tmpCol] = tmpUndeleteSetters[tmpCol];
-						}
-					}
-					delete tmpRecord._rocksdb_key;
-					tmpBatchOps.push({
-						type: 'put',
-						key: tmpRecordKey,
-						value: JSON.stringify(tmpRecord)
-					});
-				}
-
-				tmpDB.batch(tmpBatchOps, function (pBatchError)
-				{
-					if (pBatchError)
-					{
-						tmpResult.error = pBatchError;
+						tmpResult.error = pWriteError;
 						tmpResult.value = false;
 						tmpResult.executed = true;
 						return fCallback();

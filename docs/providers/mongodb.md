@@ -299,6 +299,7 @@ All operations follow the same error handling pattern:
 - Database errors are stored in `pQuery.parameters.result.error`
 - Connection errors bubble up through the callback as `pError`
 - Counter increment failures are logged and reported through the error callback
+- An exception in your own callback is not an error of the query: it is thrown again outside of the driver's promise, so it surfaces as an uncaught exception with its own message and stack
 
 ## Docker Development
 

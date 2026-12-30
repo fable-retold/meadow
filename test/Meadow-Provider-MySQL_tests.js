@@ -125,10 +125,10 @@ suite
 			return "INSERT INTO `FableTest` (`IDAnimal`, `GUIDAnimal`, `CreateDate`, `CreatingIDUser`, `UpdateDate`, `UpdatingIDUser`, `Deleted`, `DeleteDate`, `DeletingIDUser`, `Name`, `Type`, `Metadata`, `ExtraDataJSON`) VALUES (NULL, '00000000-0000-0000-0000-000000000000', NOW(), 1, NOW(), 1, 0, NULL, 0, '"+pName+"', '"+pType+"', '{}', '{}'); ";
 		};
 
-		var newMeadow = function()
+		var newMeadow = function(pFable)
 		{
 			return require('../source/Meadow.js')
-				.new(libFable, 'FableTest')
+				.new(pFable || libFable, 'FableTest')
 				.setProvider('MySQL')
 				.setSchema(_AnimalSchema)
 				.setJsonSchema(_AnimalJsonSchema)
@@ -1232,6 +1232,286 @@ suite
 								fDone();
 							}
 						)
+					}
+				);
+			}
+		);
+		suite
+		(
+			'Values the Driver Cannot Write',
+			function()
+			{
+				// A JSON request can carry this.  Turning it into text throws, which the driver does before it sends anything.
+				var _BadValue = { toString:1 };
+
+				var _SinglePool = false;
+
+				// The pool has one connection, so a request that does not give it back leaves the next one without an answer.
+				var newSingleConnectionMeadow = function()
+				{
+					var tmpFable = new (require('fable'))(tmpFableSettings);
+					tmpFable.MeadowMySQLConnectionPool = _SinglePool;
+					return newMeadow(tmpFable);
+				};
+
+				// Run a request with a bad value.  It has to end in an error, once, and the next request has to be answered.
+				var expectErrorThenAnswer = function(pMeadow, fRequest, fDone)
+				{
+					var tmpErrors = [];
+					fRequest(pMeadow,
+						function(pError)
+						{
+							tmpErrors.push(pError);
+							pMeadow.doCount(pMeadow.query,
+								function(pCountError, pCountQuery, pCount)
+								{
+									Expect(pCount)
+										.to.be.above(0);
+									Expect(tmpErrors.length)
+										.to.equal(1);
+									Expect(tmpErrors[0])
+										.to.be.an.instanceof(Error);
+									fDone();
+								}
+							)
+						}
+					)
+				};
+
+				// Every query the provider runs, with a bad value in it
+				var _Requests = (
+				{
+					'Create a record': function(pMeadow, fDone)
+					{
+						pMeadow.doCreate(pMeadow.query.addRecord({Name:_BadValue, Type:'Bad'}), fDone);
+					},
+					'Create a record with a defined ID': function(pMeadow, fDone)
+					{
+						pMeadow.doCreate(pMeadow.query.addRecord({IDAnimal:90210, Name:_BadValue, Type:'Bad'}), fDone);
+					},
+					'Read a record': function(pMeadow, fDone)
+					{
+						pMeadow.doRead(pMeadow.query.addFilter('Name', _BadValue), fDone);
+					},
+					'Read a filtered list of records': function(pMeadow, fDone)
+					{
+						pMeadow.doReads(pMeadow.query.addFilter('Name', _BadValue).setCap(10).setBegin(0), fDone);
+					},
+					'Count records': function(pMeadow, fDone)
+					{
+						pMeadow.doCount(pMeadow.query.addFilter('Name', _BadValue), fDone);
+					},
+					'Update a record': function(pMeadow, fDone)
+					{
+						pMeadow.doUpdate(pMeadow.query.addRecord({IDAnimal:5, Name:_BadValue}), fDone);
+					},
+					'Delete a record': function(pMeadow, fDone)
+					{
+						pMeadow.doDelete(pMeadow.query.addFilter('Name', _BadValue), fDone);
+					},
+					'Undelete a record': function(pMeadow, fDone)
+					{
+						pMeadow.doUndelete(pMeadow.query.addFilter('Name', _BadValue), fDone);
+					}
+				});
+
+				setup
+				(
+					function()
+					{
+						_SinglePool = libMySQL.createPool
+						(
+							{
+								connectionLimit: 1,
+								host: tmpFableSettings.MySQL.Server,
+								port: tmpFableSettings.MySQL.Port,
+								user: tmpFableSettings.MySQL.User,
+								password: tmpFableSettings.MySQL.Password,
+								database: tmpFableSettings.MySQL.Database,
+								namedPlaceholders: true
+							}
+						);
+					}
+				);
+				teardown
+				(
+					function(fDone)
+					{
+						_SinglePool.end(fDone);
+					}
+				);
+
+				Object.keys(_Requests).forEach(
+					function(pRequestName)
+					{
+						// On an open connection an exception ends the process.
+						test
+						(
+							pRequestName + ' on an open connection',
+							function(fDone)
+							{
+								var testMeadow = newSingleConnectionMeadow();
+
+								testMeadow.doCount(testMeadow.query,
+									function()
+									{
+										expectErrorThenAnswer(testMeadow, _Requests[pRequestName], fDone);
+									}
+								)
+							}
+						);
+						// While the pool opens a connection the driver catches the exception itself, and nobody is told.
+						test
+						(
+							pRequestName + ' on a new connection',
+							function(fDone)
+							{
+								expectErrorThenAnswer(newSingleConnectionMeadow(), _Requests[pRequestName], fDone);
+							}
+						);
+					}
+				);
+
+				test
+				(
+					'Create a list of records with a bad one in it',
+					function(fDone)
+					{
+						var testMeadow = newSingleConnectionMeadow();
+						var tmpErrors = [];
+
+						var createRecord = function(pName, fNext)
+						{
+							testMeadow.doCreate(testMeadow.query.addRecord({Name:pName, Type:'Listed'}),
+								function(pError)
+								{
+									tmpErrors.push(pError);
+									fNext();
+								}
+							)
+						};
+
+						createRecord('First',
+							function()
+							{
+								createRecord(_BadValue,
+									function()
+									{
+										createRecord('Third',
+											function()
+											{
+												testMeadow.doReads(testMeadow.query.addFilter('Type', 'Listed'),
+													function(pError, pQuery, pRecords)
+													{
+														Expect(tmpErrors.length)
+															.to.equal(3);
+														Expect(tmpErrors[1])
+															.to.be.an.instanceof(Error);
+														// The good ones are there
+														Expect(pRecords.map(function(pRecord) { return pRecord.Name; }))
+															.to.deep.equal(['First', 'Third']);
+														fDone();
+													}
+												)
+											}
+										)
+									}
+								)
+							}
+						)
+					}
+				);
+				test
+				(
+					'Upsert a record that is there',
+					function(fDone)
+					{
+						var testMeadow = newSingleConnectionMeadow();
+
+						testMeadow.doRead(testMeadow.query.addFilter('GUIDAnimal', '0x12345'),
+							function(pError, pQuery, pRecord)
+							{
+								testMeadow.doUpdate(testMeadow.query.addRecord({IDAnimal:pRecord.IDAnimal, Name:_BadValue}),
+									function(pUpdateError)
+									{
+										Expect(pUpdateError)
+											.to.be.an.instanceof(Error);
+										testMeadow.doRead(testMeadow.query.addFilter('GUIDAnimal', '0x12345'),
+											function(pError, pQuery, pRecord)
+											{
+												Expect(pRecord.Name)
+													.to.equal('MewThree');
+												fDone();
+											}
+										)
+									}
+								)
+							}
+						)
+					}
+				);
+				test
+				(
+					'Upsert a record that is not there',
+					function(fDone)
+					{
+						var testMeadow = newSingleConnectionMeadow();
+
+						testMeadow.doRead(testMeadow.query.addFilter('GUIDAnimal', '0xUpserted'),
+							function(pError, pQuery, pRecord)
+							{
+								Expect(pRecord)
+									.to.equal(false);
+								testMeadow.doCreate(testMeadow.query.addRecord({GUIDAnimal:'0xUpserted', Name:_BadValue}),
+									function(pCreateError)
+									{
+										Expect(pCreateError)
+											.to.be.an.instanceof(Error);
+										testMeadow.doRead(testMeadow.query.addFilter('GUIDAnimal', '0xUpserted'),
+											function(pError, pQuery, pRecord)
+											{
+												Expect(pRecord)
+													.to.equal(false);
+												fDone();
+											}
+										)
+									}
+								)
+							}
+						)
+					}
+				);
+				test
+				(
+					'An exception of the caller is not an error of its query',
+					function()
+					{
+						// The driver calls back before query returns when the connection is closed, as this one always does.
+						var tmpReleases = 0;
+						var tmpConnection = (
+						{
+							query: function(pBody, pParameters, fCallback) { fCallback(null, []); },
+							release: function() { tmpReleases++; }
+						});
+						var tmpFable = new (require('fable'))(tmpFableSettings);
+						tmpFable.MeadowMySQLConnectionPool = { getConnection: function(fCallback) { fCallback(null, tmpConnection); } };
+						var testMeadow = newMeadow(tmpFable);
+
+						var tmpAnswers = 0;
+						Expect(function()
+						{
+							testMeadow.provider.Read(testMeadow.query,
+								function()
+								{
+									tmpAnswers++;
+									throw new Error('Thrown by the caller');
+								}
+							)
+						}).to.throw('Thrown by the caller');
+						Expect(tmpAnswers)
+							.to.equal(1);
+						Expect(tmpReleases)
+							.to.equal(1);
 					}
 				);
 			}

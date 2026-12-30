@@ -171,7 +171,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 
 			let tmpQueryBody = `${pQuery.query.body} \nSELECT SCOPE_IDENTITY() AS value;`
 
@@ -245,7 +259,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 			tmpPreparedStatement.prepare(pQuery.query.body,
 				(pPrepareError) =>
 				{
@@ -298,7 +326,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 			tmpPreparedStatement.prepare(pQuery.query.body,
 				(pPrepareError) =>
 				{
@@ -344,7 +386,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 			tmpPreparedStatement.prepare(pQuery.query.body,
 				(pPrepareError) =>
 				{
@@ -398,7 +454,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 			tmpPreparedStatement.prepare(pQuery.query.body,
 				(pPrepareError) =>
 				{
@@ -452,7 +522,21 @@ var MeadowProvider = function ()
 				_Fable.log.trace(pQuery.query.body, pQuery.query.parameters);
 			}
 
-			let tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			let tmpPreparedStatement;
+			try
+			{
+				// An unquotable column name makes the driver throw while the
+				// statement is being built, before anything is sent or a
+				// connection is taken.  That is an error of this query, not a
+				// reason to end the process.
+				tmpPreparedStatement = getPreparedStatementFromQuery(pQuery);
+			}
+			catch (pPreparedStatementError)
+			{
+				tmpResult.error = pPreparedStatementError;
+				tmpResult.executed = true;
+				return fCallback();
+			}
 			tmpPreparedStatement.prepare(pQuery.query.body,
 				(pPrepareError) =>
 				{

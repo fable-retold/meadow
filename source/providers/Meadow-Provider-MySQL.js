@@ -117,6 +117,43 @@ var MeadowProvider = function ()
 			}
 		};
 
+		/**
+		 * Run a query on a connection from the pool, and turn anything the driver throws into the error of the query.
+		 *
+		 * The driver writes the values into the query before it sends anything, and it throws on one it cannot turn into
+		 * text, such as { toString: 1 } from a JSON request.  The connection is still good after that.
+		 *
+		 * @param {object} pDBConnection - The connection, which the callback has to release.
+		 * @param {object} pQuery - The FoxHound query, already built.
+		 * @param {Function} fComplete - Called once, with the error or the rows.
+		 */
+		var runQuery = function (pDBConnection, pQuery, fComplete)
+		{
+			var tmpCompleted = false;
+			try
+			{
+				pDBConnection.query(
+					pQuery.query.body,
+					pQuery.query.parameters,
+					// The MySQL library also returns the Fields as the third parameter
+					function (pError, pRows)
+					{
+						tmpCompleted = true;
+						return fComplete(pError, pRows);
+					}
+				);
+			}
+			catch (pThrownError)
+			{
+				// The driver may call back before query returns, and then this was thrown by whoever got the answer.
+				if (tmpCompleted)
+				{
+					throw pThrownError;
+				}
+				return fComplete(pThrownError);
+			}
+		};
+
 		var Create = function (pQuery, fCallback)
 		{
 			var tmpResult = pQuery.parameters.result;
@@ -146,10 +183,9 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query(
-					pQuery.query.body,
-					pQuery.query.parameters,
-					// The MySQL library also returns the Fields as the third parameter
+				runQuery(
+					pDBConnection,
+					pQuery,
 					function (pError, pRows)
 					{
 						pDBConnection.release();
@@ -201,10 +237,9 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query(
-					pQuery.query.body,
-					pQuery.query.parameters,
-					// The MySQL library also returns the Fields as the third parameter
+				runQuery(
+					pDBConnection,
+					pQuery,
 					function (pError, pRows)
 					{
 						pDBConnection.release();
@@ -245,10 +280,9 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query(
-					pQuery.query.body,
-					pQuery.query.parameters,
-					// The MySQL library also returns the Fields as the third parameter
+				runQuery(
+					pDBConnection,
+					pQuery,
 					function (pError, pRows)
 					{
 						pDBConnection.release();
@@ -289,11 +323,10 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query
+				runQuery
 					(
-						pQuery.query.body,
-						pQuery.query.parameters,
-						// The MySQL library also returns the Fields as the third parameter
+						pDBConnection,
+						pQuery,
 						function (pError, pRows)
 						{
 							pDBConnection.release();
@@ -342,11 +375,10 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query
+				runQuery
 					(
-						pQuery.query.body,
-						pQuery.query.parameters,
-						// The MySQL library also returns the Fields as the third parameter
+						pDBConnection,
+						pQuery,
 						function (pError, pRows)
 						{
 							pDBConnection.release();
@@ -395,10 +427,9 @@ var MeadowProvider = function ()
 					tmpResult.executed = true;
 					return fCallback();
 				}
-				pDBConnection.query(
-					pQuery.query.body,
-					pQuery.query.parameters,
-					// The MySQL library also returns the Fields as the third parameter
+				runQuery(
+					pDBConnection,
+					pQuery,
 					function (pError, pRows)
 					{
 						pDBConnection.release();

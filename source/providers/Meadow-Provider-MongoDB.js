@@ -3,6 +3,8 @@
 * @license MIT
 * @author <steven@velozo.com>
 */
+var libCallbackOnce = require('./Meadow-CallbackOnce.js');
+
 var MeadowProvider = function ()
 {
 	function createNew(pFable)
@@ -55,7 +57,7 @@ var MeadowProvider = function ()
 
 			for (var tmpKey in pObj)
 			{
-				if (!pObj.hasOwnProperty(tmpKey))
+				if (!Object.prototype.hasOwnProperty.call(pObj, tmpKey))
 				{
 					continue;
 				}
@@ -504,12 +506,12 @@ var MeadowProvider = function ()
 			{
 				marshalRecordFromSourceToObject: marshalRecordFromSourceToObject,
 
-				Create: Create,
-				Read: Read,
-				Update: Update,
-				Delete: Delete,
-				Undelete: Undelete,
-				Count: Count,
+				Create: libCallbackOnce(Create),
+				Read: libCallbackOnce(Read),
+				Update: libCallbackOnce(Update),
+				Delete: libCallbackOnce(Delete),
+				Undelete: libCallbackOnce(Undelete),
+				Count: libCallbackOnce(Count),
 
 				getProvider: getProvider,
 				providerCreatesSupported: true,

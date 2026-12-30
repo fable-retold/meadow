@@ -55,7 +55,7 @@ var MeadowProvider = function ()
 
 			for (var tmpKey in pObj)
 			{
-				if (!pObj.hasOwnProperty(tmpKey))
+				if (!Object.prototype.hasOwnProperty.call(pObj, tmpKey))
 				{
 					continue;
 				}
