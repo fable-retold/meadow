@@ -99,7 +99,7 @@
     "meadow-connection-solr": "^1.0.4",
     "meadow-connection-sqlite": "^1.0.22",
     "meadow-connection-sqlite-browser": "^1.0.3",
-    "mongodb": "^6.12.0",
+    "mongodb": "^7.10.1",
     "mysql2": "^3.24.5",
     "oracledb": "^6.10.0",
     "pict-docuserve": "^1.4.19",
